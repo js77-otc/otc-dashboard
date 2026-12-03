@@ -48,12 +48,12 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
-  /* 답몰 열기 플로팅 버튼 */
+/* 답몰 열기 플로팅 버튼 */
     .work-site-btn {
       position: fixed;
       bottom: 20px;
       right: 20px;
-      z-index: 9998;
+      z-index: 10000;
       padding: 12px 18px;
       background-color: #4f46e5;
       color: #ffffff;
@@ -2392,25 +2392,32 @@ for (let r = headerIdx + 1; r < rows.length; r++) {
     // 초기 부팅
     bootAuth();
   </script>
-  <!-- 답몰 호출 버튼 -->
+<!-- 답몰 호출 버튼 -->
   <button type="button" class="work-site-btn" onclick="openWorkSite()">🌐 답몰 열기</button>
+
+  <!-- 전체화면 답몰 창 -->
+  <div id="workOverlay" class="fullscreen-work-overlay">
+    <div class="work-overlay-header">
+      <span>답몰 (ag.dapmall.com)</span>
+      <button type="button" class="work-close-btn" onclick="closeWorkSite()">✕ 재고관리로 돌아가기</button>
+    </div>
+    <iframe id="workFrame" class="work-iframe" src=""></iframe>
+  </div>
 
   <script>
     const WORK_SITE_URL = "https://ag.dapmall.com";
-    let workWindowRef = null;
 
     function openWorkSite() {
-      // 모바일에서는 전체화면 새 탭으로, PC에서는 모니터 전체 크기의 독립 창으로 실행
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      const features = isMobile
-        ? ""
-        : `width=${screen.availWidth},height=${screen.availHeight},left=0,top=0,resizable=yes,scrollbars=yes`;
-
-      if (!workWindowRef || workWindowRef.closed) {
-        workWindowRef = window.open(WORK_SITE_URL, "dapmall_window", features);
-      } else {
-        workWindowRef.focus();
+      const overlay = document.getElementById("workOverlay");
+      const frame = document.getElementById("workFrame");
+      if (!frame.src || frame.src === window.location.href) {
+        frame.src = WORK_SITE_URL;
       }
+      overlay.style.display = "flex";
+    }
+
+    function closeWorkSite() {
+      document.getElementById("workOverlay").style.display = "none";
     }
   </script>
 </body>
