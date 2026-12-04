@@ -2511,14 +2511,14 @@ for (let r = headerIdx + 1; r < rows.length; r++) {
         if (todayCtrl) todayCtrl.classList.remove("hidden");
         if (monthlyCtrl) monthlyCtrl.classList.add("hidden");
         if (topBtn) {
-          topBtn.textContent = "오늘코스 삭제";
+          topBtn.textContent = "오늘 코스 삭제";
           topBtn.onclick = clearAllRoutes;
         }
       } else {
         if (todayCtrl) todayCtrl.classList.add("hidden");
         if (monthlyCtrl) monthlyCtrl.classList.remove("hidden");
         if (topBtn) {
-          topBtn.textContent = "이달방문 초기화";
+          topBtn.textContent = "이달 방문 초기화";
           topBtn.onclick = clearMonthlyVisitHistory;
         }
       }
