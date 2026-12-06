@@ -166,6 +166,10 @@
                 class="main-tab-btn flex-1 min-w-fit px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer whitespace-nowrap">
           사입/미사입 검색
         </button>
+        <button id="tabBtnRoute" type="button" onclick="switchTab('ROUTE')"
+                class="main-tab-btn flex-1 min-w-fit px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer whitespace-nowrap">
+          방문코스 관리 (<span id="routeTabBadge">0</span>)
+        </button>
       </div>
     </div>
   </header>
@@ -245,6 +249,7 @@
       <div id="monthlySalesCard" class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-4 shadow-md">
         <div class="flex items-start justify-between gap-2">
           <div>
+
             <div class="flex items-center gap-1.5">
               <span id="salesMonthLabel" class="text-xs font-bold text-indigo-300">이달 순수 주문금액</span>
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-slate-300">3개 코드 제외 · 반품반영</span>
@@ -263,6 +268,22 @@
         <div id="salesDetailPanel" class="hidden mt-3 pt-3 border-t border-white/15 space-y-1.5 text-xs"></div>
       </div>
 
+        <!-- 약국별 특이사항 메모 카드  -->
+      <div class="bg-amber-50/80 rounded-2xl p-3.5 border border-amber-200/80 shadow-sm space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-amber-900 flex items-center gap-1">
+            📌 약국 특이사항 메모 <span class="text-[10px] font-normal text-amber-700">(CSV 갱신 시에도 유지)</span>
+          </span>
+          <button type="button" onclick="toggleCurrentPharmacyInRoute()" id="dashRouteToggleBtn"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-600 text-white hover:bg-indigo-700 transition cursor-pointer">
+            + 오늘 방문코스 담기
+          </button>
+        </div>
+        <textarea id="dashPharmacyMemoInput" rows="2" placeholder="방문시간, 요청사항 등을 메모하세요"
+                  oninput="savePharmacyMemo(selectedPharmacy, this.value)"
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"></textarea>
+      </div>
+      
       <!-- 상태별 필터 버튼 (전체 / 주문지연 / 당월 도래) -->
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -517,6 +538,64 @@
           위 검색창에서 제품코드 또는 품목명을 입력해 주세요.
         </div>
       </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 6 방문코스 관리 (오늘 코스 + 이달 방문완료 / 미방문 분리 조회) -->
+    <!-- =================================================================== -->
+    <section id="pageRoute" class="hidden space-y-3.5">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">방문코스 및 월간 방문현황</h2>
+            <p id="routeSubDesc" class="text-[11px] text-slate-500 mt-0.5">방문완료 체크 시 코스를 지워도 이달 방문 이력에 자동 누적됩니다.</p>
+          </div>
+          <button type="button" id="routeActionTopBtn" onclick="clearAllRoutes()"
+                  class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-extrabold transition cursor-pointer shrink-0">
+            오늘코스 삭제
+          </button>
+        </div>
+
+        <!-- 3단 서브 탭: 오늘 방문코스 / 이달 방문완료 / 이달 미방문 -->
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button type="button" data-route-subtab="TODAY" onclick="switchRouteSubTab('TODAY')"
+                  class="route-subtab-btn py-2 px-1 rounded-lg text-[11px] sm:text-xs font-extrabold bg-white text-indigo-700 shadow-sm transition cursor-pointer">
+            오늘 코스 (<span id="subCntToday">0</span>)
+          </button>
+          <button type="button" data-route-subtab="VISITED" onclick="switchRouteSubTab('VISITED')"
+                  class="route-subtab-btn py-2 px-1 rounded-lg text-[11px] sm:text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            이달 방문 (<span id="subCntVisited">0</span>)
+          </button>
+          <button type="button" data-route-subtab="UNVISITED" onclick="switchRouteSubTab('UNVISITED')"
+                  class="route-subtab-btn py-2 px-1 rounded-lg text-[11px] sm:text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            이달 미방문 (<span id="subCntUnvisited">0</span>)
+          </button>
+        </div>
+
+        <!-- [오늘 코스 전용] 약국 추가 검색바 & 진행률 -->
+        <div id="routeTodayControls" class="space-y-2.5">
+          <div class="relative">
+            <input id="routeAddSearchInput" type="text" placeholder="방문할 약국명 검색 후 탭하여 코스 추가 (최대 50처)" autocomplete="off"
+                   class="w-full pl-3.5 pr-8 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <div id="routeAddDropdown" class="hidden absolute left-0 right-0 top-full mt-1 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 divide-y divide-slate-100"></div>
+          </div>
+
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs">
+            <span class="font-bold text-indigo-900">오늘 방문 진행률</span>
+            <span id="routeProgressText" class="font-extrabold text-indigo-700">0 / 0곳 완료</span>
+          </div>
+        </div>
+
+        <!-- [이달 방문 / 미방문 전용] 필터 내 검색바 -->
+        <div id="routeMonthlyControls" class="hidden">
+          <input id="monthlyVisitSearchInput" type="text" placeholder="약국명 검색..." autocomplete="off"
+                 oninput="renderRoutePage()"
+                 class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      </div>
+
+      <!-- 리스트 출력 영역 -->
+      <div id="routeListContainer" class="space-y-2.5"></div>
     </section>
 
   </main>
@@ -1319,7 +1398,8 @@ for (let r = headerIdx + 1; r < rows.length; r++) {
       RANKING:      { btnId: "tabBtnRanking",     pageId: "pageRanking",     title: "이달 주문금액" },
       ACTIVE_COUNT: { btnId: "tabBtnActiveCount", pageId: "pageActiveCount", title: "현재 가동처 수" },
       ITEM_SEARCH:  { btnId: "tabBtnItemSearch",  pageId: "pageItemSearch",  title: "품목검색" },
-      NON_ORDER:    { btnId: "tabBtnNonOrder",    pageId: "pageNonOrder",    title: "사입/미사입 검색" }
+      NON_ORDER:    { btnId: "tabBtnNonOrder",    pageId: "pageNonOrder",    title: "사입/미사입 검색" },
+      ROUTE:        { btnId: "tabBtnRoute",       pageId: "pageRoute",       title: "방문코스 관리" }
     };
 
     function hideAllPages() {
@@ -1381,6 +1461,7 @@ for (let r = headerIdx + 1; r < rows.length; r++) {
       if (tab === "ACTIVE_COUNT") renderActiveCountPage();
       if (tab === "ITEM_SEARCH") renderReverseItemPage();
       if (tab === "NON_ORDER") renderNonOrderPage();
+      if (tab === "ROUTE") renderRoutePage();
     };
 
     function updateDetailBackBar() {
@@ -1561,6 +1642,7 @@ for (let r = headerIdx + 1; r < rows.length; r++) {
       if (!appData || !selectedPharmacy) return;
       searchInput.value = selectedPharmacy;
       clearBtn.classList.add("hidden");
+      syncDashboardMemoAndRouteBtn();
 
       const salesInfo = (appData.salesSummaryByPharm && appData.salesSummaryByPharm[selectedPharmacy]) || {
         netTotal: 0,
@@ -2327,7 +2409,467 @@ for (let r = headerIdx + 1; r < rows.length; r++) {
         </div>
       `).join("");
     }
+    
+   // =========================================================================
+    // 11. PAGE 6: 방문코스 관리 & 월간 방문/미방문 누적 추적 + 영구 메모 로직
+    // =========================================================================
+    let currentRouteSubTab = "TODAY"; // TODAY | VISITED | UNVISITED
 
+    function getMemoStorageKey() {
+      return `pharmacy_memos_${currentUserSession || "default"}`;
+    }
+    function getRouteStorageKey() {
+      return `pharmacy_route_${currentUserSession || "default"}`;
+    }
+    function getMonthlyVisitStorageKey() {
+      const ym = (appData && appData.baseMonthYm) ? appData.baseMonthYm : "current";
+      return `pharmacy_monthly_visits_${currentUserSession || "default"}_${ym}`;
+    }
+
+    function loadPharmacyMemos() {
+      try { return JSON.parse(safeGetStorage(getMemoStorageKey()) || "{}"); } catch (e) { return {}; }
+    }
+    window.savePharmacyMemo = function(pharmName, text) {
+      if (!pharmName) return;
+      const memos = loadPharmacyMemos();
+      if (text && text.trim() !== "") {
+        memos[pharmName] = text;
+      } else {
+        delete memos[pharmName];
+      }
+      safeSetStorage(getMemoStorageKey(), JSON.stringify(memos));
+    };
+
+    function loadMonthlyVisits() {
+      try { return JSON.parse(safeGetStorage(getMonthlyVisitStorageKey()) || "{}"); } catch (e) { return {}; }
+    }
+    function recordMonthlyVisit(pharmName) {
+      if (!pharmName) return;
+      const visits = loadMonthlyVisits();
+      const todayStr = new Date().toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
+      if (!visits[pharmName]) {
+        visits[pharmName] = { count: 1, lastDate: todayStr };
+      } else {
+        visits[pharmName].count += 1;
+        visits[pharmName].lastDate = todayStr;
+      }
+      safeSetStorage(getMonthlyVisitStorageKey(), JSON.stringify(visits));
+    }
+    function removeMonthlyVisitRecord(pharmName) {
+      const visits = loadMonthlyVisits();
+      delete visits[pharmName];
+      safeSetStorage(getMonthlyVisitStorageKey(), JSON.stringify(visits));
+    }
+
+    function loadRouteList() {
+      try { return JSON.parse(safeGetStorage(getRouteStorageKey()) || "[]"); } catch (e) { return []; }
+    }
+    function saveRouteList(list) {
+      safeSetStorage(getRouteStorageKey(), JSON.stringify(list));
+      updateRouteTabBadge();
+    }
+    function updateRouteTabBadge() {
+      const badge = document.getElementById("routeTabBadge");
+      if (badge) badge.textContent = loadRouteList().length;
+    }
+
+    function syncDashboardMemoAndRouteBtn() {
+      if (!selectedPharmacy) return;
+      const memos = loadPharmacyMemos();
+      const memoInput = document.getElementById("dashPharmacyMemoInput");
+      if (memoInput) memoInput.value = memos[selectedPharmacy] || "";
+
+      const routeList = loadRouteList();
+      const isInRoute = routeList.some(r => r.pharmacy === selectedPharmacy);
+      const btn = document.getElementById("dashRouteToggleBtn");
+      if (btn) {
+        if (isInRoute) {
+          btn.textContent = "✓ 오늘 코스에 담김 (해제)";
+          btn.className = "px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer";
+        } else {
+          btn.textContent = "+ 오늘 방문코스 담기";
+          btn.className = "px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-600 text-white hover:bg-indigo-700 transition cursor-pointer";
+        }
+      }
+      updateRouteTabBadge();
+    }
+
+    window.switchRouteSubTab = function(subTab) {
+      currentRouteSubTab = subTab;
+      document.querySelectorAll(".route-subtab-btn").forEach(b => {
+        const active = b.dataset.routeSubtab === subTab;
+        b.className = active
+          ? "route-subtab-btn py-2 px-1 rounded-lg text-[11px] sm:text-xs font-extrabold bg-white text-indigo-700 shadow-sm transition cursor-pointer"
+          : "route-subtab-btn py-2 px-1 rounded-lg text-[11px] sm:text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer";
+      });
+
+      const todayCtrl = document.getElementById("routeTodayControls");
+      const monthlyCtrl = document.getElementById("routeMonthlyControls");
+      const topBtn = document.getElementById("routeActionTopBtn");
+
+      if (subTab === "TODAY") {
+        if (todayCtrl) todayCtrl.classList.remove("hidden");
+        if (monthlyCtrl) monthlyCtrl.classList.add("hidden");
+        if (topBtn) {
+          topBtn.textContent = "오늘 코스 삭제";
+          topBtn.onclick = clearAllRoutes;
+        }
+      } else {
+        if (todayCtrl) todayCtrl.classList.add("hidden");
+        if (monthlyCtrl) monthlyCtrl.classList.remove("hidden");
+        if (topBtn) {
+          topBtn.textContent = "이달 방문 초기화";
+          topBtn.onclick = clearMonthlyVisitHistory;
+        }
+      }
+      renderRoutePage();
+    };
+
+    window.toggleCurrentPharmacyInRoute = function() {
+      if (!selectedPharmacy) return;
+      const list = loadRouteList();
+      const idx = list.findIndex(r => r.pharmacy === selectedPharmacy);
+      if (idx !== -1) {
+        list.splice(idx, 1);
+        showNotice(`'${selectedPharmacy}' 방문코스에서 제외되었습니다.`);
+      } else {
+        if (list.length >= 50) {
+          showNotice("방문코스는 하루 최대 50개처까지 담을 수 있습니다.");
+          return;
+        }
+        list.push({ pharmacy: selectedPharmacy, visited: false });
+        showNotice(`'${selectedPharmacy}' 방문코스에 추가되었습니다. (${list.length}번)`);
+      }
+      saveRouteList(list);
+      syncDashboardMemoAndRouteBtn();
+      if (currentTab === "ROUTE") renderRoutePage();
+    };
+
+    window.addPharmacyToRoute = function(pharmName) {
+      const list = loadRouteList();
+      if (list.some(r => r.pharmacy === pharmName)) {
+        showNotice(`'${pharmName}'은(는) 이미 오늘 코스에 등록되어 있습니다.`);
+        return;
+      }
+      if (list.length >= 50) {
+        showNotice("방문코스는 하루 최대 50개처까지 담을 수 있습니다.");
+        return;
+      }
+      list.push({ pharmacy: pharmName, visited: false });
+      saveRouteList(list);
+      renderRoutePage();
+      syncDashboardMemoAndRouteBtn();
+      showNotice(`'${pharmName}' 오늘 방문코스에 추가됨 (${list.length}번)`);
+    };
+
+    window.moveRouteItem = function(index, direction) {
+      const list = loadRouteList();
+      const targetIdx = index + direction;
+      if (targetIdx < 0 || targetIdx >= list.length) return;
+      const temp = list[index];
+      list[index] = list[targetIdx];
+      list[targetIdx] = temp;
+      saveRouteList(list);
+      renderRoutePage();
+    };
+
+    window.toggleRouteVisited = function(index) {
+      const list = loadRouteList();
+      if (!list[index]) return;
+      const nextState = !list[index].visited;
+      list[index].visited = nextState;
+
+      // 방문완료 체크 시 이달 방문 이력에 영구 누적 (코스 삭제해도 유지됨)
+      if (nextState) {
+        recordMonthlyVisit(list[index].pharmacy);
+      }
+      saveRouteList(list);
+      renderRoutePage();
+    };
+
+    window.unmarkMonthlyVisit = function(pharmName) {
+      if (!confirm(`'${pharmName}'의 이달 방문완료 기록을 취소하고 미방문으로 되돌릴까요?`)) return;
+      removeMonthlyVisitRecord(pharmName);
+      renderRoutePage();
+      showNotice(`'${pharmName}' 이달 방문 기록이 취소되었습니다.`);
+    };
+
+    window.removeRouteItem = function(index) {
+      const list = loadRouteList();
+      list.splice(index, 1);
+      saveRouteList(list);
+      renderRoutePage();
+      syncDashboardMemoAndRouteBtn();
+    };
+
+    window.clearAllRoutes = function() {
+      const list = loadRouteList();
+      if (list.length === 0) {
+        showNotice("삭제할 오늘 방문코스가 없습니다.");
+        return;
+      }
+      if (!confirm("오늘 등록된 방문코스를 모두 비울까요?\n(이달 방문완료 누적 기록과 약국별 메모는 삭제되지 않고 유지됩니다.)")) return;
+      saveRouteList([]);
+      renderRoutePage();
+      syncDashboardMemoAndRouteBtn();
+      showNotice("오늘 방문코스가 초기화되었습니다. (이달 방문 이력은 유지됨)");
+    };
+
+    window.clearMonthlyVisitHistory = function() {
+      const visits = loadMonthlyVisits();
+      if (Object.keys(visits).length === 0) {
+        showNotice("초기화할 이달 방문 기록이 없습니다.");
+        return;
+      }
+      if (!confirm("이번 달 누적된 방문완료 기록을 모두 초기화할까요?")) return;
+      safeSetStorage(getMonthlyVisitStorageKey(), "{}");
+      renderRoutePage();
+      showNotice("이달 방문 기록이 초기화되었습니다.");
+    };
+
+    // 코스 추가 검색 드롭다운 이벤트
+    const routeAddInput = document.getElementById("routeAddSearchInput");
+    const routeAddDropdown = document.getElementById("routeAddDropdown");
+
+    function renderRouteAddDropdown(keyword = "") {
+      if (!appData) return;
+      const kw = keyword.trim().toLowerCase();
+      const currentSet = new Set(loadRouteList().map(r => r.pharmacy));
+      const monthlyVisits = loadMonthlyVisits();
+      const filtered = kw
+        ? appData.pharmacies.filter(p => p.toLowerCase().includes(kw))
+        : appData.pharmacies;
+
+      if (filtered.length === 0) {
+        routeAddDropdown.innerHTML = `<div class="px-4 py-3 text-xs text-slate-400">일치하는 약국이 없습니다.</div>`;
+      } else {
+        routeAddDropdown.innerHTML = filtered.slice(0, 60).map(p => {
+          const added = currentSet.has(p);
+          const vInfo = monthlyVisits[p];
+          const cnt = (appData.byPharmacy[p] || []).length;
+          return `
+            <button type="button" data-route-pharm="${p.replace(/"/g, "&quot;")}"
+                    class="w-full text-left px-4 py-2.5 text-xs flex items-center justify-between hover:bg-indigo-50 ${added ? 'bg-slate-50 text-slate-400' : 'font-bold text-slate-800'}">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="truncate">${p}</span>
+                ${vInfo ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold shrink-0">이달방문(${vInfo.lastDate})</span>` : ''}
+              </div>
+              <span class="text-[11px] px-2 py-0.5 rounded-full shrink-0 ${added ? 'bg-emerald-50 text-emerald-600 font-bold' : 'bg-indigo-50 text-indigo-600 font-bold'}">
+                ${added ? '담김 ✓' : `+ 추가 (체크 ${cnt}건)`}
+              </span>
+            </button>
+          `;
+        }).join("");
+      }
+      routeAddDropdown.classList.remove("hidden");
+    }
+
+    if (routeAddInput) {
+      routeAddInput.addEventListener("focus", () => renderRouteAddDropdown(routeAddInput.value));
+      routeAddInput.addEventListener("input", () => renderRouteAddDropdown(routeAddInput.value));
+      routeAddDropdown.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-route-pharm]");
+        if (!btn) return;
+        addPharmacyToRoute(btn.dataset.routePharm);
+        routeAddInput.value = "";
+        routeAddDropdown.classList.add("hidden");
+      });
+    }
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#routeAddSearchInput") && !e.target.closest("#routeAddDropdown")) {
+        if (routeAddDropdown) routeAddDropdown.classList.add("hidden");
+      }
+    });
+
+    function renderRoutePage() {
+      const container = document.getElementById("routeListContainer");
+      const progressText = document.getElementById("routeProgressText");
+      if (!container || !appData) return;
+
+      const list = loadRouteList();
+      const memos = loadPharmacyMemos();
+      const monthlyVisits = loadMonthlyVisits();
+      const allPharms = appData.pharmacies || [];
+
+      const visitedPharms = allPharms.filter(p => Boolean(monthlyVisits[p]));
+      const unvisitedPharms = allPharms.filter(p => !monthlyVisits[p]);
+
+      // 서브탭 카운트 갱신
+      const elToday = document.getElementById("subCntToday");
+      const elVis = document.getElementById("subCntVisited");
+      const elUnvis = document.getElementById("subCntUnvisited");
+      if (elToday) elToday.textContent = list.length;
+      if (elVis) elVis.textContent = visitedPharms.length;
+      if (elUnvis) elUnvis.textContent = unvisitedPharms.length;
+
+      const subDesc = document.getElementById("routeSubDesc");
+      if (subDesc) {
+        subDesc.textContent = `${appData.baseMonthLabel} 기준 · 총 ${allPharms.length}개처 중 ${visitedPharms.length}곳 방문완료 / ${unvisitedPharms.length}곳 미방문`;
+      }
+
+      updateRouteTabBadge();
+
+      // -----------------------------------------------------------------------
+      // [모드 1] 오늘 방문코스
+      // -----------------------------------------------------------------------
+      if (currentRouteSubTab === "TODAY") {
+        const visitedCount = list.filter(r => r.visited).length;
+        if (progressText) progressText.textContent = `${visitedCount} / ${list.length}곳 완료`;
+
+        if (list.length === 0) {
+          container.innerHTML = `
+            <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400 font-semibold leading-relaxed">
+              오늘 방문할 코스가 비어 있습니다.<br/>
+              위 검색창이나 [이달 미방문] 탭에서 오늘 갈 약국을 담아보세요.
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = list.map((entry, idx) => {
+          const pName = entry.pharmacy;
+          const safeName = pName.replace(/'/g, "\\'");
+          const alerts = appData.byPharmacy[pName] || [];
+          const salesInfo = (appData.salesSummaryByPharm && appData.salesSummaryByPharm[pName]) || { netTotal: 0 };
+          const memoVal = memos[pName] || "";
+          const mVisit = monthlyVisits[pName];
+
+          const checkBadges = alerts.length > 0
+            ? alerts.slice(0, 5).map(a => `
+                <span class="text-[11px] px-2 py-0.5 rounded-md font-bold ${a.status === '주문지연(소진)' ? 'bg-rose-50 text-rose-600 border border-rose-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">
+                  ${a.name} (${a.status === '주문지연(소진)' ? '지연' : '도래'})
+                </span>
+              `).join("") + (alerts.length > 5 ? `<span class="text-[11px] text-slate-400 font-bold">+${alerts.length - 5}건</span>` : "")
+            : `<span class="text-[11px] text-slate-400">소진 도래/지연 체크품목 없음</span>`;
+
+          return `
+            <div class="rounded-2xl border p-4 shadow-sm transition space-y-3 ${entry.visited ? 'bg-slate-50 border-slate-200 opacity-75' : 'bg-white border-slate-200'}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-7 h-7 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 ${entry.visited ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'}">
+                    ${idx + 1}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <h3 onclick="jumpToPharmacy('${safeName}')" class="text-sm font-extrabold text-slate-900 truncate cursor-pointer hover:text-indigo-600 ${entry.visited ? 'line-through text-slate-500' : ''}">
+                        ${pName}
+                      </h3>
+                      <span class="text-[11px] font-bold text-indigo-600 shrink-0">이달 ${salesInfo.netTotal.toLocaleString()}원</span>
+                      ${mVisit ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">이달 ${mVisit.count}회 방문</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="moveRouteItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}
+                          class="px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-600 disabled:opacity-30 cursor-pointer">▲</button>
+                  <button type="button" onclick="moveRouteItem(${idx}, 1)" ${idx === list.length - 1 ? 'disabled' : ''}
+                          class="px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-600 disabled:opacity-30 cursor-pointer">▼</button>
+                  <button type="button" onclick="removeRouteItem(${idx})"
+                          class="px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 text-[11px] font-bold text-rose-600 cursor-pointer">✕</button>
+                </div>
+              </div>
+
+              <div class="bg-slate-50/90 rounded-xl p-2.5 border border-slate-100">
+                <div class="text-[11px] font-extrabold text-slate-600 mb-1.5">📋 소진 체크사항 (${alerts.length}건)</div>
+                <div class="flex flex-wrap gap-1.5">${checkBadges}</div>
+              </div>
+
+              <div>
+                <textarea rows="2" placeholder="특이사항 메모 입력 (자동 저장됨)..."
+                          oninput="savePharmacyMemo('${safeName}', this.value)"
+                          class="w-full px-3 py-2 rounded-xl bg-amber-50/60 border border-amber-200 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none">${memoVal}</textarea>
+              </div>
+
+              <div class="flex items-center justify-between pt-1">
+                <button type="button" onclick="jumpToPharmacy('${safeName}')"
+                        class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">
+                  약국 재고상세 보기 ›
+                </button>
+                <button type="button" onclick="toggleRouteVisited(${idx})"
+                        class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${entry.visited ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-slate-900 text-white hover:bg-slate-800'}">
+                  ${entry.visited ? '✓ 방문완료됨' : '방문완료 체크'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+        return;
+      }
+
+      // -----------------------------------------------------------------------
+      // [모드 2 & 3] 이달 방문완료 / 이달 미방문 리스트
+      // -----------------------------------------------------------------------
+      const searchKw = (document.getElementById("monthlyVisitSearchInput")?.value || "").trim().toLowerCase();
+      const baseTargetList = currentRouteSubTab === "VISITED" ? visitedPharms : unvisitedPharms;
+      const filteredTarget = searchKw
+        ? baseTargetList.filter(p => p.toLowerCase().includes(searchKw))
+        : baseTargetList;
+
+      if (filteredTarget.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400 font-semibold">
+            ${currentRouteSubTab === "VISITED" ? "아직 이번 달 방문완료 체크된 약국이 없습니다." : "모든 담당 약국을 방문 완료했습니다!"}
+          </div>
+        `;
+        return;
+      }
+
+      const currentRouteSet = new Set(list.map(r => r.pharmacy));
+
+      container.innerHTML = filteredTarget.map((pName, idx) => {
+        const safeName = pName.replace(/'/g, "\\'");
+        const salesInfo = (appData.salesSummaryByPharm && appData.salesSummaryByPharm[pName]) || { netTotal: 0 };
+        const alerts = appData.byPharmacy[pName] || [];
+        const memoVal = memos[pName] || "";
+        const vInfo = monthlyVisits[pName];
+        const inTodayRoute = currentRouteSet.has(pName);
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0" onclick="jumpToPharmacy('${safeName}')">
+                <span class="w-7 h-7 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 ${currentRouteSubTab === 'VISITED' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
+                  ${idx + 1}
+                </span>
+                <div class="min-w-0 cursor-pointer">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-sm font-extrabold text-slate-900 truncate hover:text-indigo-600">${pName}</span>
+                    ${vInfo
+                      ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">최근방문 ${vInfo.lastDate} (${vInfo.count}회)</span>`
+                      : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200">이달 미방문</span>`
+                    }
+                  </div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">
+                    이달 주문 ${salesInfo.netTotal.toLocaleString()}원 · 소진체크 ${alerts.length}건
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="addPharmacyToRoute('${safeName}')" ${inTodayRoute ? 'disabled' : ''}
+                        class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${inTodayRoute ? 'bg-slate-100 text-slate-400' : 'bg-indigo-600 text-white hover:bg-indigo-700'}">
+                  ${inTodayRoute ? '코스담김 ✓' : '+ 오늘코스'}
+                </button>
+                ${currentRouteSubTab === "VISITED" ? `
+                  <button type="button" onclick="unmarkMonthlyVisit('${safeName}')" title="방문기록 취소"
+                          class="px-2 py-1.5 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 text-[11px] font-bold transition cursor-pointer">
+                    취소
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+            ${memoVal ? `
+              <div class="px-3 py-1.5 rounded-xl bg-amber-50/80 border border-amber-200/80 text-[11px] font-semibold text-amber-950 truncate">
+                📌 ${memoVal}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join("");
+    }
+    
     // 초기 부팅
     bootAuth();
   </script>
